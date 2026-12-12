@@ -1,0 +1,6 @@
+{
+  "request": {"role": "Engineer", "location": "Texas"},
+  "questions_asked": ["What kind of engineer is this?", "Which city or region should we search?"],
+  "expected_flow": "pause -> answer -> resume same thread -> structured brief",
+  "note": "Run with DEMO_MODE=true to generate the final report after answering."
+}
