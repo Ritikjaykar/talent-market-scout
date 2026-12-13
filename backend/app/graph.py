@@ -3,7 +3,6 @@ import re
 from collections import Counter
 from datetime import datetime, timezone
 from statistics import median
-from urllib.parse import urlparse
 
 try:
     from langgraph.checkpoint.memory import MemorySaver

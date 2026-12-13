@@ -42,6 +42,8 @@ ADZUNA_COUNTRY=us
 ADZUNA_GLOBAL_COUNTRIES=us,gb,ca,au,in,sg
 ```
 
+Gemini is supported as an optional LLM provider. Set `LLM_PROVIDER=gemini`, add `GOOGLE_API_KEY`, and choose a model such as `gemini-2.0-flash`. When no LLM key is configured, deterministic analysis keeps local demo mode usable.
+
 The API key stays server-side and must never be committed. The country is inferred from the location entered in the UI, for example `Bangalore, India`, `Tokyo, Japan`, or `Austin, Texas`. If the location has no recognized country, `ADZUNA_COUNTRY` is used as the fallback. Use `Global` to query the configured list of countries.
 
 ## Assessment architecture

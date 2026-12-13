@@ -3,7 +3,7 @@ import os
 import uuid
 from pathlib import Path
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from dotenv import load_dotenv
@@ -44,7 +44,7 @@ def health(): return {"ok": True, "service": "talent-market-scout", "demo_mode":
 
 
 @app.post("/api/v1/research", response_model=ResearchSessionResponse)
-def start_research(request: ResearchRequest, background_tasks: BackgroundTasks):
+def start_research(request: ResearchRequest):
     research_id, thread_id = str(uuid.uuid4()), str(uuid.uuid4())
     try:
         result = run_graph(request, research_id, thread_id)
