@@ -23,6 +23,7 @@ python -m uvicorn backend.app.main:app --reload --port 8000
 In a second VS Code terminal:
 
 ```powershell
+cd frontend
 npm install
 npm run dev
 ```
@@ -53,12 +54,19 @@ The API key stays server-side and must never be committed. The country is inferr
 - `backend/app/tools.py`: LangChain `@tool` for Adzuna job retrieval.
 - `backend/app/data.py`: local demo postings.
 - `backend/app/reporting.py`: readable Markdown export.
-- `src/main.jsx`: role/location intake, human-in-the-loop screens, and talent brief UI.
+- `frontend/src/main.jsx`: role/location intake, human-in-the-loop screens, and talent brief UI.
+- `frontend/src/market-globe.jsx`: animated Cobe globe and location marker.
 
 ## Tests
 
 ```powershell
 python -m unittest discover -s backend/tests -p "test_*.py" -v
+```
+
+Run the frontend build from its own folder:
+
+```powershell
+cd frontend
 npm run build
 ```
 
