@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowUpRight, Check, ChevronRight, CircleHelp, Download, Globe2, LoaderCircle, MapPin, Menu, Plus, ShieldCheck, Sparkles, X } from 'lucide-react';
 import './styles.css';
+import './theme.css';
 
 const cn = (...parts) => parts.filter(Boolean).join(' ');
 function AnimatedMain({ children, initial, animate, exit, ...props }) { return <main {...props}>{children}</main>; }
