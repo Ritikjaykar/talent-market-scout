@@ -4,7 +4,7 @@ import unittest
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
-from backend.app.tools import countries_for_location, country_for_location
+from backend.app.tools import countries_for_location, country_for_location, location_variants
 
 
 client = TestClient(app)
@@ -34,6 +34,10 @@ class TalentMarketScoutTests(unittest.TestCase):
         self.assertEqual(country_for_location("Tokyo, Japan"), "jp")
         self.assertEqual(country_for_location("Berlin, DE"), "de")
         self.assertEqual(countries_for_location("Global"), ["us", "gb", "ca", "au", "in", "sg"])
+
+    def test_indian_city_variants_match_provider_names(self):
+        self.assertEqual(location_variants("Gurugram, India"), ["Gurgaon", "Gurugram", "Gurugram, India"])
+        self.assertEqual(location_variants("Pune, India"), ["Pune", "Pune, India"])
 
     def test_clear_request_generates_talent_brief(self):
         response = client.post("/api/v1/research", json={"role": "Data Analyst", "location": "Bangalore, India", "target_postings": 20})

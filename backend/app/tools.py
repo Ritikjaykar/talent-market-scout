@@ -8,7 +8,7 @@ from .data import demo_postings
 from .models import JobPosting
 
 COUNTRY_ALIASES = {
-    "india": "in", "bangalore": "in", "bengaluru": "in", "mumbai": "in", "delhi": "in", "hyderabad": "in", "pune": "in", "chennai": "in",
+    "india": "in", "bangalore": "in", "bengaluru": "in", "mumbai": "in", "delhi": "in", "delhi ncr": "in", "gurugram": "in", "gurgaon": "in", "noida": "in", "hyderabad": "in", "pune": "in", "chennai": "in", "kolkata": "in", "ahmedabad": "in", "chandigarh": "in",
     "united states": "us", "usa": "us", "austin": "us", "texas": "us", "new york": "us", "california": "us", "seattle": "us", "chicago": "us", "boston": "us", "san francisco": "us",
     "united kingdom": "gb", "uk": "gb", "england": "gb", "london": "gb", "manchester": "gb", "birmingham": "gb",
     "canada": "ca", "toronto": "ca", "vancouver": "ca", "montreal": "ca", "australia": "au", "sydney": "au", "melbourne": "au",
@@ -16,6 +16,30 @@ COUNTRY_ALIASES = {
     "brazil": "br", "mexico": "mx", "spain": "es", "madrid": "es", "italy": "it", "netherlands": "nl", "amsterdam": "nl", "new zealand": "nz", "south africa": "za",
     "ireland": "ie", "switzerland": "ch", "sweden": "se", "norway": "no", "denmark": "dk", "poland": "pl", "austria": "at", "belgium": "be",
 }
+
+LOCATION_ALIASES = {
+    "gurugram": "Gurgaon",
+    "gurgaon": "Gurgaon",
+    "bangalore": "Bangalore",
+    "bengaluru": "Bangalore",
+    "delhi-ncr": "Delhi NCR",
+    "delhi ncr": "Delhi NCR",
+}
+
+
+def location_variants(location: str) -> list[str]:
+    """Return provider-friendly forms while preserving the user's location."""
+    raw = " ".join((location or "").replace(",", ", ").split())
+    if not raw:
+        return []
+    city = raw.split(",", 1)[0].strip()
+    canonical = LOCATION_ALIASES.get(city.lower(), city)
+    variants = [canonical]
+    if canonical.lower() != city.lower():
+        variants.append(city)
+    if "," in raw:
+        variants.append(raw)
+    return list(dict.fromkeys(item for item in variants if item))
 
 
 def country_for_location(location: str) -> str:
@@ -56,14 +80,19 @@ def search_jobs(query: str, location: str, max_results: int = 40) -> list[dict[s
         if len(country) != 2 or not country.isalpha():
             errors.append(f"Invalid country code: {country}")
             continue
-        try:
-            response = httpx.get(f"https://api.adzuna.com/v1/api/jobs/{country}/search/1", params={"app_id": app_id, "app_key": app_key, "what": query, "where": "" if len(countries) > 1 else location, "results_per_page": per_country, "content-type": "application/json", "max_days_old": 90}, timeout=float(os.getenv("HTTP_TIMEOUT_SECONDS", "8")))
-            response.raise_for_status()
-            for item in response.json().get("results", []):
-                salary_min, salary_max = item.get("salary_min"), item.get("salary_max")
-                records.append(JobPosting(title=item.get("title", "Untitled role"), company=(item.get("company") or {}).get("display_name", "Unknown employer"), location=(item.get("location") or {}).get("display_name", location), url=item.get("redirect_url", ""), description=item.get("description", ""), posted_at=item.get("created"), source=f"Adzuna ({country.upper()})", salary_min=salary_min, salary_max=salary_max, salary_currency=country_currencies.get(country, os.getenv("ADZUNA_CURRENCY", "USD")), salary_period="annual" if salary_min or salary_max else None).model_dump())
-        except httpx.HTTPError as exc:
-            errors.append(f"{country.upper()}: {type(exc).__name__}")
+        where_values = [""] if len(countries) > 1 else location_variants(location)
+        for where in where_values:
+            try:
+                response = httpx.get(f"https://api.adzuna.com/v1/api/jobs/{country}/search/1", params={"app_id": app_id, "app_key": app_key, "what": query, "where": where, "results_per_page": per_country, "content-type": "application/json", "max_days_old": 90}, timeout=float(os.getenv("HTTP_TIMEOUT_SECONDS", "8")))
+                response.raise_for_status()
+                items = response.json().get("results", [])
+                for item in items:
+                    salary_min, salary_max = item.get("salary_min"), item.get("salary_max")
+                    records.append(JobPosting(title=item.get("title", "Untitled role"), company=(item.get("company") or {}).get("display_name", "Unknown employer"), location=(item.get("location") or {}).get("display_name", location), url=item.get("redirect_url", ""), description=item.get("description", ""), posted_at=item.get("created"), source=f"Adzuna ({country.upper()})", salary_min=salary_min, salary_max=salary_max, salary_currency=country_currencies.get(country, os.getenv("ADZUNA_CURRENCY", "USD")), salary_period="annual" if salary_min or salary_max else None).model_dump())
+                if items:
+                    break
+            except httpx.HTTPError as exc:
+                errors.append(f"{country.upper()} ({where or 'all locations'}): {type(exc).__name__}")
     if not records and errors:
         raise RuntimeError("; ".join(errors))
     return records
