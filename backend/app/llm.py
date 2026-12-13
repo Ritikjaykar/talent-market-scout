@@ -1,4 +1,4 @@
-"""Optional LangChain model adapter for Gemini or OpenAI walkthroughs."""
+"""Optional LangChain Gemini adapter for the assessment walkthrough."""
 import os
 
 from .models import ResearchReport
@@ -19,11 +19,5 @@ def build_model():
             temperature=0,
         )
         return model.bind_tools([search_jobs]).with_structured_output(ResearchReport, method="function_calling")
-
-    if provider == "openai" and os.getenv("OPENAI_API_KEY"):
-        from langchain_openai import ChatOpenAI
-
-        model = ChatOpenAI(model=model_name or "gpt-4o-mini", temperature=0)
-        return model.bind_tools([search_jobs]).with_structured_output(ResearchReport)
 
     return None
