@@ -59,7 +59,9 @@ def assess_clarity(state):
     questions = []
     if len(request.role.split()) < 2:
         questions.append({"id": "role", "question": "What kind of role is this, for example software engineer, data analyst, or civil engineer?"})
-    if len(request.location.split()) < 2 and request.location.lower() not in {"global", "remote"}:
+    # A single-word city such as "Bangalore" is a complete location.
+    # Only an actually missing location should trigger this question.
+    if not request.location.strip():
         questions.append({"id": "location", "question": "Which city, region, or country should we search?"})
     return {"is_clear": not questions, "clarification_questions": questions[:3], "progress": {"stage": "assess_clarity", "message": "Checking whether the hiring scope is specific enough."}}
 

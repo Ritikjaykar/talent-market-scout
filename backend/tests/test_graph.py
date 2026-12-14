@@ -51,6 +51,11 @@ class TalentMarketScoutTests(unittest.TestCase):
         self.assertTrue(report["skills"])
         self.assertEqual(report["run_notes"]["postings_analysed"], report["demand"]["relevant_postings"])
 
+    def test_single_word_city_is_not_repeated_as_clarification(self):
+        response = client.post("/api/v1/research", json={"role": "Data Analyst", "location": "Bangalore", "target_postings": 10})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotEqual(response.json()["status"], "needs_clarification")
+
     def test_ambiguous_request_pauses_and_resumes_same_thread(self):
         response = client.post("/api/v1/research", json={"role": "Engineer", "location": "Texas"})
         paused = response.json()

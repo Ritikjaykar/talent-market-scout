@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "latest",
     "clsx": "^2.1.1",
     "cobe": "^2.2.0",
@@ -18,6 +19,7 @@
     "react": "latest",
     "react-dom": "latest",
     "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
     "vite": "latest"
   }
 }
