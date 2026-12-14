@@ -172,6 +172,49 @@ POST /api/v1/research/{research_id}/resume
 GET  /api/v1/reports/{report_id}
 ```
 
+## Deploy with Render and Vercel
+
+The repository includes `render.yaml` for the FastAPI backend and `frontend/vercel.json` for the React/Vite frontend.
+
+### Deploy the backend to Render
+
+1. Push the repository to GitHub.
+2. In Render, create a new Blueprint and select this repository.
+3. Render will detect `render.yaml` and create the API service.
+4. Add the private environment variables in the Render dashboard:
+
+```text
+ADZUNA_APP_ID
+ADZUNA_APP_KEY
+FRONTEND_ORIGIN=https://your-frontend.vercel.app
+```
+
+5. Deploy and verify:
+
+```text
+https://your-backend.onrender.com/health
+https://your-backend.onrender.com/docs
+```
+
+The health response must contain `"ok": true`.
+
+### Deploy the frontend to Vercel
+
+1. Create a new Vercel project from the same GitHub repository.
+2. Set the project root directory to `frontend`.
+3. Add this environment variable in Vercel:
+
+```text
+VITE_API_BASE=https://your-backend.onrender.com/api/v1
+```
+
+4. Deploy the project.
+5. Add the final Vercel URL to Render's `FRONTEND_ORIGIN` variable and redeploy the backend.
+
+Then verify the complete flow from the Vercel URL: landing page, search, clarification or plan approval, results, JSON/Markdown export, and `New search`.
+
+Never put `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, or `GOOGLE_API_KEY` in Vercel. They belong only in Render's backend environment.
+
 ## Samples and documentation
 
 - `samples/clear_request.json` and `samples/clear_request.md`
