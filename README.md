@@ -386,7 +386,7 @@ Documentation:
 - [Frontend/backend contract mapping](docs/contract-mapping.md)
 - [Assessment build status](docs/build-status.md)
 - [Limitations and next steps](docs/LIMITATIONS_AND_NEXT_STEPS.md)
-- [Demo walkthrough](docs/demo-script.md)
+
 
 ## Limitations and next steps
 
