@@ -75,11 +75,50 @@ def clarify_request(state):
     return {"request": ResearchRequest.model_validate(request).model_dump(), "clarification_answers": answers, "assumptions": ["Scope was completed from user clarification."], "progress": {"stage": "clarify_request", "message": "Clarification received; continuing with the same session."}}
 
 
+
 def create_research_plan(state):
     request = ResearchRequest.model_validate(state["request"])
-    role = request.role; location = request.location
-    plan = ResearchPlan(title_variants=[role, f"Senior {role}", f"Junior {role}"], location=location, date_range="last 90 days", target_postings=request.target_postings, queries=[role, f"{role} {request.seniority or ''}".strip(), f"{role} {request.work_mode or ''}".strip()], source="Adzuna jobs API", analysis_dimensions=["demand and volume", "compensation", "skills"])
-    return {"research_plan": plan.model_dump(), "search_queries": plan.queries, "plan_approval_required": request.approve_plan, "progress": {"stage": "create_research_plan", "message": "Prepared title variants, location, date range, and analysis dimensions."}}
+    role = request.role
+
+    seniority_queries = [
+        f"{level} {role}" for level in request.seniority
+    ]
+    work_mode_queries = [
+        f"{mode} {role}" for mode in request.work_mode
+    ]
+
+    queries = list(dict.fromkeys([
+        role,
+        *seniority_queries,
+        *work_mode_queries,
+    ]))[:12]
+
+    plan = ResearchPlan(
+        title_variants=[role, *seniority_queries],
+        location=request.location,
+        date_range="last 90 days",
+        target_postings=request.target_postings,
+        queries=queries,
+        source="Adzuna jobs API",
+        analysis_dimensions=[
+            "demand and volume",
+            "compensation",
+            "skills",
+            "seniority",
+            "work mode",
+        ],
+    )
+
+    return {
+        "research_plan": plan.model_dump(),
+        "search_queries": plan.queries,
+        "plan_approval_required": request.approve_plan,
+        "progress": {
+            "stage": "create_research_plan",
+            "message": "Prepared title variants, location, date range, and analysis dimensions.",
+        },
+    }
+
 
 
 def approve_research_plan(state):
@@ -89,19 +128,86 @@ def approve_research_plan(state):
     return {"research_plan": (decision.get("plan") if isinstance(decision, dict) else None) or state["research_plan"], "plan_approved": True, "progress": {"stage": "approve_research_plan", "message": "Research plan approved."}}
 
 
+
 def research_with_tools(state):
-    results, warnings = list(state.get("postings", [])), list(state.get("warnings", []))
-    request = state["request"]
+    results = list(state.get("postings", []))
+    warnings = list(state.get("warnings", []))
+    request = ResearchRequest.model_validate(state["request"])
+
     for query in state.get("search_queries", [])[:12]:
         try:
-            results.extend(search_jobs.invoke({"query": query, "location": request["location"], "max_results": request.get("target_postings", 40)}))
+            results.extend(
+                search_jobs.invoke({
+                    "query": query,
+                    "location": request.location,
+                    "max_results": request.target_postings,
+                })
+            )
         except Exception as exc:
-            warnings.append(f"Jobs API warning for '{query}': {type(exc).__name__}: {str(exc)[:120]}")
-    unique, seen = [], set()
+            warnings.append(
+                f"Jobs API warning for '{query}': "
+                f"{type(exc).__name__}: {str(exc)[:120]}"
+            )
+
+    # Remove duplicate postings.
+    unique = []
+    seen = set()
+
     for item in results:
-        key = item.get("url") or f"{item.get('title','').lower()}|{item.get('company','').lower()}|{item.get('location','').lower()}"
-        if key not in seen: seen.add(key); unique.append(item)
-    return {"postings": unique[:200], "warnings": warnings, "progress": {"stage": "research_with_tools", "message": f"Collected {len(unique)} unique job postings."}}
+        key = (
+            item.get("url")
+            or f"{item.get('title', '').lower()}|"
+               f"{item.get('company', '').lower()}|"
+               f"{item.get('location', '').lower()}"
+        )
+
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+
+    # Classify postings before applying filters.
+    classified = []
+
+    for item in unique:
+        posting = JobPosting.model_validate(item)
+        posting.seniority_level = classify_seniority(posting)
+        posting.work_mode = classify_work_mode(posting)
+        classified.append(posting)
+
+    # Apply selected filters.
+    selected_seniority = {
+        value.casefold() for value in request.seniority
+    }
+    selected_work_modes = {
+        value.casefold() for value in request.work_mode
+    }
+
+    filtered = [
+        posting for posting in classified
+        if (
+            not selected_seniority
+            or posting.seniority_level.casefold() in selected_seniority
+        )
+        and (
+            not selected_work_modes
+            or posting.work_mode.casefold() in selected_work_modes
+        )
+    ]
+
+    filtered = filtered[:200]
+
+    return {
+        "postings": [posting.model_dump() for posting in filtered],
+        "warnings": warnings,
+        "progress": {
+            "stage": "research_with_tools",
+            "message": (
+                f"Collected {len(unique)} unique postings; "
+                f"{len(filtered)} matched the selected filters."
+            ),
+        },
+    }
+
 
 
 def check_research_quality(state):
@@ -117,6 +223,105 @@ def broaden_search(state):
     retry = state.get("retry_count", 0) + 1
     return {"retry_count": retry, "search_queries": state.get("search_queries", []) + [f"{state['request']['role']} jobs {state['request']['location']} hiring"] if retry == 1 else state.get("search_queries", []) + [f"{state['request']['role']} remote jobs {state['request']['location']}"] , "progress": {"stage": "broaden_search", "message": f"Broadening the job search (retry {retry} of 2)."}}
 
+
+SENIORITY_LEVELS = [
+    "Internship",
+    "Entry-level",
+    "Junior",
+    "Mid-level",
+    "Senior",
+    "Lead",
+    "Manager",
+    "Not specified",
+]
+
+WORK_MODES = [
+    "Remote",
+    "Hybrid",
+    "On-site",
+    "Not specified",
+]
+
+
+def classify_seniority(posting):
+    title = posting.title.lower()
+    description = posting.description.lower()
+    text = f"{title} {description}"
+
+    # Prefer explicit job-title evidence.
+    if re.search(r"\b(intern|internship|trainee|apprentice)\b", title):
+        return "Internship"
+
+    if re.search(r"\b(director|vice president|vp|head of engineering)\b", title):
+        return "Manager"
+
+    if re.search(r"\b(engineering manager|product manager|team manager)\b", title):
+        return "Manager"
+
+    if re.search(r"\b(tech lead|team lead|technical lead|lead engineer)\b", title):
+        return "Lead"
+
+    if re.search(r"\b(principal|staff engineer)\b", title):
+        return "Lead"
+
+    if re.search(r"\b(senior|sr\.?)\b", title):
+        return "Senior"
+
+    if re.search(r"\b(mid[- ]level|intermediate)\b", title):
+        return "Mid-level"
+
+    if re.search(r"\b(junior|jr\.?|associate|entry[- ]level|graduate)\b", title):
+        return "Junior" if "junior" in title or "jr." in title else "Entry-level"
+
+    # Use description evidence only when the title is inconclusive.
+    if re.search(r"\b(5\+|6\+|7\+|8\+)\s+years?\b", text):
+        return "Senior"
+
+    if re.search(r"\b(1-3|2-3|2-4)\s+years?\b", description):
+        return "Junior"
+
+    return "Not specified"
+
+
+def classify_work_mode(posting):
+    text = f"{posting.title} {posting.location} {posting.description}".lower()
+
+    if re.search(
+        r"\b(hybrid|part[- ]time office|split between home and office)\b",
+        text,
+    ):
+        return "Hybrid"
+
+    if re.search(
+        r"\b(remote|work from home|work remotely|fully distributed)\b",
+        text,
+    ):
+        return "Remote"
+
+    if re.search(
+        r"\b(on[- ]site|onsite|in[- ]office|office[- ]based)\b",
+        text,
+    ):
+        return "On-site"
+
+    return "Not specified"
+
+
+def build_distribution(postings, field_name, categories):
+    counts = Counter(getattr(posting, field_name) for posting in postings)
+    total = len(postings)
+
+    return [
+        {
+            "category": category,
+            "postings_count": counts.get(category, 0),
+            "share_of_postings": round(
+                counts.get(category, 0) / max(total, 1), 3
+            ),
+        }
+        for category in categories
+        if counts.get(category, 0) > 0
+    ]
 
 def _annual_value(item):
     values = [v for v in (item.salary_min, item.salary_max) if v is not None]
@@ -145,9 +350,33 @@ def analyse_in_batches(state):
     return {"batch_analyses": [{"postings": len(batch), "skills": len(_skill_stats(batch, evidence))} for batch in batches], "evidence_items": [e.model_dump() for e in evidence], "progress": {"stage": "analyse_in_batches", "message": f"Analysed {len(postings)} postings in {len(batches)} batch(es)."}}
 
 
+
 def generate_structured_report(state):
-    request = ResearchRequest.model_validate(state["request"]); postings = [JobPosting.model_validate(x) for x in state.get("postings", [])]; evidence = [EvidenceItem.model_validate(x) for x in state.get("evidence_items", [])]
+    request = ResearchRequest.model_validate(state["request"])
+    postings = [
+        JobPosting.model_validate(x)
+        for x in state.get("postings", [])
+    ]
+    evidence = [
+        EvidenceItem.model_validate(x)
+        for x in state.get("evidence_items", [])
+    ]
+
+    # Classify every collected job posting.
+    for posting in postings:
+        posting.seniority_level = classify_seniority(posting)
+        posting.work_mode = classify_work_mode(posting)
+
+    # Calculate market distributions.
+    seniority_distribution = build_distribution(
+        postings, "seniority_level", SENIORITY_LEVELS
+    )
+
+    work_mode_distribution = build_distribution(
+        postings, "work_mode", WORK_MODES
+    )
     values = [v for p in postings if (v := _annual_value(p)) is not None]
+
     values.sort(); disclosed = len(values); total = len(postings); currency = request.currency.upper()
     is_global = request.location.strip().lower() in {"global", "worldwide", "all countries", "remote worldwide"}
     compensation = SalarySummary(currency="MIXED" if is_global else currency, disclosed_postings=disclosed, disclosure_rate=round(disclosed / max(total, 1), 2), median=round(median(values), 2) if values else None, middle_50_min=round(values[len(values)//4], 2) if values else None, middle_50_max=round(values[(len(values)*3)//4], 2) if values else None, note="Salary figures are annualized from the posting period; undisclosed postings are excluded." + (" Global mode combines local currencies; do not treat the aggregate as a converted salary band." if is_global else ""))
@@ -163,7 +392,7 @@ def generate_structured_report(state):
     if is_global:
         limitations.append("Global mode queries the configured Adzuna countries; salary values can use different local currencies and should be compared with care.")
     if not total: limitations.insert(0, "No live postings were returned. Check the jobs API credentials, country coverage, provider response, and network access before using this brief.")
-    report = ResearchReport(research_id=state["research_id"], request_summary=request, summary=summary, demand=DemandSummary(relevant_postings=total, recent_postings=recent, top_employers=top_employers, search_retries=state.get("retry_count", 0)), compensation=compensation, skills=skills, insights=[Insight(statement=f"{total} postings were found across {len(employers)} employers.", confidence=confidence, postings_behind_it=total, evidence_ids=[e.id for e in evidence]), Insight(statement=f"{compensation.disclosure_rate:.0%} of postings disclosed salary.", confidence="Medium" if disclosed else "Low", postings_behind_it=disclosed, evidence_ids=[e.id for e in evidence[:disclosed]], caveat="Salary disclosure varies by source and location.")], recommendations=Recommendation(suggested_title=request.role, salary_band=salary_band, skills_to_lead_with=top_skills, rationale="Use the most frequently repeated skills in the job description and validate the salary band with local recruiting feedback.", confidence=confidence), hiring_outlook=HiringOutlook(label=label, reason=reason if total else "No hiring outlook can be inferred until the jobs API returns postings."), run_notes=RunNotes(questions_asked=[q.get("question", "") for q in state.get("clarification_questions", [])], answers_given=state.get("clarification_answers", {}), postings_analysed=total, batches=len(state.get("batch_analyses", [])), retries=state.get("retry_count", 0), assumptions=state.get("assumptions", []), warnings=state.get("warnings", [])), postings=postings, sources=evidence, limitations=limitations)
+    report = ResearchReport(research_id=state["research_id"], request_summary=request, summary=summary, demand=DemandSummary(relevant_postings=total, recent_postings=recent, top_employers=top_employers, search_retries=state.get("retry_count", 0)), compensation=compensation, skills=skills,seniority_distribution=seniority_distribution,work_mode_distribution=work_mode_distribution, insights=[Insight(statement=f"{total} postings were found across {len(employers)} employers.", confidence=confidence, postings_behind_it=total, evidence_ids=[e.id for e in evidence]), Insight(statement=f"{compensation.disclosure_rate:.0%} of postings disclosed salary.", confidence="Medium" if disclosed else "Low", postings_behind_it=disclosed, evidence_ids=[e.id for e in evidence[:disclosed]], caveat="Salary disclosure varies by source and location.")], recommendations=Recommendation(suggested_title=request.role, salary_band=salary_band, skills_to_lead_with=top_skills, rationale="Use the most frequently repeated skills in the job description and validate the salary band with local recruiting feedback.", confidence=confidence), hiring_outlook=HiringOutlook(label=label, reason=reason if total else "No hiring outlook can be inferred until the jobs API returns postings."), run_notes=RunNotes(questions_asked=[q.get("question", "") for q in state.get("clarification_questions", [])], answers_given=state.get("clarification_answers", {}), postings_analysed=total, batches=len(state.get("batch_analyses", [])), retries=state.get("retry_count", 0), assumptions=state.get("assumptions", []), warnings=state.get("warnings", [])), postings=postings, sources=evidence, limitations=limitations)
     return {"final_report": report.model_dump(), "report_id": report.report_id, "status": "partial" if not total else "completed", "progress": {"stage": "generate_structured_report", "message": "Validated the structured talent market brief."}}
 
 

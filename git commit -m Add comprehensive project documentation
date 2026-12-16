@@ -1,0 +1,17 @@
+ ARCHITECTURE.md                    |  62 [32m+++++[m[31m-[m
+ README.md                          | 443 [32m++++++++++++++++++++++++++[m[31m-----------[m
+ docs/API_AND_DATA.md               |  98 [32m++++++++[m
+ docs/HOW_IT_WORKS.md               |  92 [32m++++++++[m
+ docs/LIMITATIONS_AND_NEXT_STEPS.md |  81 [32m+++++++[m
+ docs/README.md                     |  13 [32m++[m
+ docs/SYSTEM_FLOW.md                |  89 [32m++++++++[m
+ docs/architecture.dot              |  27 [32m+++[m
+ docs/architecture.md               | 168 [32m+++++++++++++[m[31m-[m
+ docs/build-status.md               |  48 [32m+++[m[31m-[m
+ docs/contract-mapping.md           |  33 [32m+[m[31m--[m
+ docs/demo-script.md                |  26 [32m++[m[31m-[m
+ docs/implementation-notes.md       |  13 [32m+[m[31m-[m
+ docs/system-architecture.png       | Bin [31m0[m -> [32m85826[m bytes
+ docs/system-flow.dot               |  34 [32m+++[m
+ docs/system-flow.png               | Bin [31m0[m -> [32m117386[m bytes
+ 16 files changed, 1052 insertions(+), 175 deletions(-)

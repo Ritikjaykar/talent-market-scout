@@ -9,8 +9,8 @@ class ResearchRequest(BaseModel):
     role: str = Field(min_length=2, max_length=160)
     location: str = Field(min_length=2, max_length=160)
     details: str | None = Field(default=None, max_length=600)
-    seniority: str | None = Field(default=None, max_length=80)
-    work_mode: str | None = Field(default=None, max_length=40)
+    seniority: list[str] = Field(default_factory=list)
+    work_mode: list[str] = Field(default_factory=list)
     currency: str = Field(default="USD", max_length=8)
     target_postings: int = Field(default=40, ge=10, le=200)
     approve_plan: bool = False
@@ -43,6 +43,7 @@ class ResearchPlan(BaseModel):
     analysis_dimensions: list[str]
 
 
+
 class JobPosting(BaseModel):
     id: str = Field(default_factory=lambda: f"job_{uuid4().hex[:10]}")
     title: str
@@ -57,6 +58,10 @@ class JobPosting(BaseModel):
     salary_currency: str | None = None
     salary_period: str | None = None
     skills: list[str] = Field(default_factory=list)
+
+    seniority_level: str = "Not specified"
+    work_mode: str = "Not specified"
+
 
 
 class EvidenceItem(BaseModel):
@@ -135,6 +140,8 @@ class ResearchReport(BaseModel):
     demand: DemandSummary
     compensation: SalarySummary
     skills: list[SkillStat]
+    seniority_distribution: list[dict] = Field(default_factory=list)
+    work_mode_distribution: list[dict] = Field(default_factory=list)
     insights: list[Insight]
     recommendations: Recommendation
     hiring_outlook: HiringOutlook
