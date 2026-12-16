@@ -1,0 +1,34 @@
+digraph Flow {
+  graph [rankdir=TB, bgcolor="#ffffff", pad="0.25", nodesep="0.28", ranksep="0.42", fontname="Arial", labelloc="t", label="Talent Market Scout — Research Workflow", fontsize=20];
+  node [shape=box, style="rounded,filled", fillcolor="#eef4ff", color="#5276aa", fontname="Arial", fontsize=10, margin="0.15,0.10"];
+  edge [color="#63748b", penwidth=1.2, arrowsize=0.72, fontname="Arial", fontsize=9];
+  start [shape=oval, label="Start", fillcolor="#e8f5ee", color="#39966a"];
+  intake [label="intake_request\nValidate request + initialise state"];
+  clarity [shape=diamond, label="Request clear?", fillcolor="#fff6df", color="#c49a35"];
+  clarify [label="clarify_request\ninterrupt() and wait for answers", fillcolor="#fff0f0", color="#c56a6a"];
+  answer [label="User answers\nresume same thread", fillcolor="#f0eaff", color="#8067bd"];
+  plan [label="create_research_plan\nBuild queries + dimensions"];
+  approval [shape=diamond, label="Approval enabled?", fillcolor="#fff6df", color="#c49a35"];
+  approve [label="approve_research_plan\ninterrupt() for approval/edits", fillcolor="#fff0f0", color="#c56a6a"];
+  approve_answer [label="User approves / edits\nresume same thread", fillcolor="#f0eaff", color="#8067bd"];
+  search [label="research_with_tools\nCall search_jobs; deduplicate"];
+  quality [shape=diamond, label="Enough postings\nor retries used?", fillcolor="#fff6df", color="#c49a35"];
+  broaden [label="broaden_search\nAdd query; max 2 retries", fillcolor="#fff0f0", color="#c56a6a"];
+  analyse [label="analyse_in_batches\nEvidence records + batch summaries"];
+  report [label="generate_structured_report\nSalary + skills + demand + Pydantic report"];
+  save [label="Save JSON + Markdown in SQLite", fillcolor="#f0eaff", color="#8067bd"];
+  end [shape=oval, label="Return report", fillcolor="#e8f5ee", color="#39966a"];
+  start -> intake -> clarity;
+  clarity -> clarify [label="No"];
+  clarify -> answer -> plan;
+  clarity -> plan [label="Yes"];
+  plan -> approval;
+  approval -> approve [label="Yes"];
+  approve -> approve_answer -> search;
+  approval -> search [label="No"];
+  search -> quality;
+  quality -> broaden [label="No; retry < 2"];
+  broaden -> search;
+  quality -> analyse [label="Yes / retry limit reached"];
+  analyse -> report -> save -> end;
+}
