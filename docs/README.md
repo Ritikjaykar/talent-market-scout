@@ -8,6 +8,5 @@
 - [Frontend/backend contract](contract-mapping.md)
 - [Build status](build-status.md)
 - [Limitations and next steps](LIMITATIONS_AND_NEXT_STEPS.md)
-- [Demo script](demo-script.md)
 
 Diagrams: `system-architecture.png` and `system-flow.png`.

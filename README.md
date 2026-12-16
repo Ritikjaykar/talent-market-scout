@@ -145,7 +145,6 @@ The graph uses conditional routing for clarification/continue and broaden/analys
     ├── implementation-notes.md
     ├── contract-mapping.md
     ├── build-status.md
-    ├── demo-script.md
     ├── system-architecture.png
     └── system-flow.png
 ```
